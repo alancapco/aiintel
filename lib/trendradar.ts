@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
+export type ExtractionStatus = "ok" | "low_quality" | "failed" | "skipped" | "none";
+
 export type TrendRadarItem = {
   id: string;
-  kind: "hotlist" | "rss";
+  kind: "hotlist" | "rss" | "firecrawl";
   title: string;
   sourceId: string;
   source: string;
@@ -15,6 +17,15 @@ export type TrendRadarItem = {
   firstSeenAt: string | null;
   lastSeenAt: string | null;
   crawlCount: number;
+  attachmentUrls?: string[];
+  extractedText?: string | null;
+  extractionStatus?: ExtractionStatus;
+  extractionWarnings?: string[];
+  documentType?: string | null;
+  referenceNumber?: string | null;
+  effectiveDate?: string | null;
+  responseDeadline?: string | null;
+  jurisdiction?: string | null;
 };
 
 export type TrendRadarFeed = {
@@ -27,8 +38,10 @@ export type TrendRadarFeed = {
     totalItems: number;
     hotListItems: number;
     rssItems: number;
+    firecrawlItems?: number;
     platformCount: number;
     rssFeedCount: number;
+    firecrawlSourceCount?: number;
     syncedAt: string | null;
   };
   items: TrendRadarItem[];
@@ -47,8 +60,10 @@ const fallbackFeed: TrendRadarFeed = {
     totalItems: 0,
     hotListItems: 0,
     rssItems: 0,
+    firecrawlItems: 0,
     platformCount: 0,
     rssFeedCount: 0,
+    firecrawlSourceCount: 0,
     syncedAt: null,
   },
   items: [],
@@ -60,7 +75,7 @@ export function getTrendRadarFeed(): TrendRadarFeed {
     const feed = JSON.parse(fs.readFileSync(filePath, "utf8")) as TrendRadarFeed;
     const pruned = pruneTrendRadarFeed(feed);
     const filtered = filterTrendRadarLanguage(pruned);
-    const sourceCountsStale = feed.source.totalItems !== filtered.source.totalItems || feed.source.hotListItems !== filtered.source.hotListItems || feed.source.rssItems !== filtered.source.rssItems || feed.source.platformCount !== filtered.source.platformCount || feed.source.rssFeedCount !== filtered.source.rssFeedCount;
+    const sourceCountsStale = feed.source.totalItems !== filtered.source.totalItems || feed.source.hotListItems !== filtered.source.hotListItems || feed.source.rssItems !== filtered.source.rssItems || (feed.source.firecrawlItems ?? 0) !== (filtered.source.firecrawlItems ?? 0) || feed.source.platformCount !== filtered.source.platformCount || feed.source.rssFeedCount !== filtered.source.rssFeedCount || (feed.source.firecrawlSourceCount ?? 0) !== (filtered.source.firecrawlSourceCount ?? 0);
     if (pruned.items.length !== feed.items.length || filtered.items.length !== pruned.items.length || sourceCountsStale) {
       persistTrendRadarFeed(filtered);
     }
@@ -83,6 +98,7 @@ function effectiveItemDate(item: TrendRadarItem, snapshotDate: Date | null) {
 function recalculateSource(feed: TrendRadarFeed, items: TrendRadarItem[]): TrendRadarFeed {
   const hotListItems = items.filter((item) => item.kind === "hotlist").length;
   const rssItems = items.filter((item) => item.kind === "rss").length;
+  const firecrawlItems = items.filter((item) => item.kind === "firecrawl").length;
   return {
     ...feed,
     source: {
@@ -90,8 +106,10 @@ function recalculateSource(feed: TrendRadarFeed, items: TrendRadarItem[]): Trend
       totalItems: items.length,
       hotListItems,
       rssItems,
+      firecrawlItems,
       platformCount: new Set(items.filter((item) => item.kind === "hotlist").map((item) => item.sourceId)).size,
       rssFeedCount: new Set(items.filter((item) => item.kind === "rss").map((item) => item.sourceId)).size,
+      firecrawlSourceCount: new Set(items.filter((item) => item.kind === "firecrawl").map((item) => item.sourceId)).size,
     },
     items,
   };
@@ -129,7 +147,10 @@ export function filterTrendRadarLanguage(feed: TrendRadarFeed): TrendRadarFeed {
   const language = (process.env.TREND_RADAR_LANGUAGE ?? "en").toLowerCase();
   if (language !== "en" && language !== "english") return recalculateSource(feed, feed.items);
 
-  const items = feed.items.filter((item) => !containsCjk(item.title) && !containsCjk(item.summary) && !containsCjk(item.source));
+  const items = feed.items.filter((item) => {
+    if (item.kind === "firecrawl") return true;
+    return !containsCjk(item.title) && !containsCjk(item.summary) && !containsCjk(item.source);
+  });
   return recalculateSource(feed, items);
 }
 

@@ -75,11 +75,12 @@ export async function syncConfiguredRssFeeds(baseFeed: TrendRadarFeed) {
     else failed.push(`${source.name}: ${result.reason instanceof Error ? result.reason.message : "unavailable"}`);
   });
 
-  // Configured RSS sources are replaced with their live snapshot below, so only
-  // compare new items against non-configured TrendRadar records.
-  const existingUrls = new Set(baseFeed.items.filter((item) => item.kind !== "rss" || !rssSources.some((source) => source.id === item.sourceId)).map((item) => item.url).filter(Boolean));
-  const dedupedLive = liveItems.filter((item) => !existingUrls.has(item.url));
-  const items = [...baseFeed.items.filter((item) => item.kind !== "rss" || !rssSources.some((source) => source.id === item.sourceId)), ...dedupedLive];
+  // Configured RSS sources replace prior RSS rows. Drop leftover Firecrawl rows
+  // when the operator has switched back to TrendRadar.
+  const retained = baseFeed.items.filter((item) => item.kind === "hotlist" || (item.kind === "rss" && !rssSources.some((source) => source.id === item.sourceId)));
+  const existingUrls = new Set(retained.map((item) => item.url).filter(Boolean));
+  const dedupedLive = liveItems.filter((item) => !item.url || !existingUrls.has(item.url));
+  const items = [...retained, ...dedupedLive];
   const rssItems = items.filter((item) => item.kind === "rss");
   const feed: TrendRadarFeed = pruneTrendRadarFeed({
     ...baseFeed,
@@ -89,6 +90,8 @@ export async function syncConfiguredRssFeeds(baseFeed: TrendRadarFeed) {
       totalItems: items.length,
       rssItems: rssItems.length,
       rssFeedCount: new Set(rssItems.map((item) => item.sourceId)).size,
+      firecrawlItems: 0,
+      firecrawlSourceCount: 0,
       syncedAt: new Date().toISOString(),
     },
     items,

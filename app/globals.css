@@ -329,6 +329,13 @@ textarea:focus, input:focus { border-color: var(--orange); box-shadow: 0 0 0 3px
 @keyframes settings-pulse { 50% { opacity: .35; } }
 .jev-settings-panel { margin-bottom: 20px; padding: 25px; }
 .trend-settings-panel { margin-bottom: 20px; padding: 25px; }
+.engine-toggle { display: inline-flex; gap: 0; margin: 18px 0 8px; border: 1px solid var(--line); background: #fff; }
+.engine-toggle button { min-width: 160px; padding: 10px 14px; border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; cursor: pointer; }
+.engine-toggle button.selected { background: var(--ink); color: #fff; }
+.firecrawl-note { display: grid; gap: 4px; margin: 14px 0 4px; padding: 12px 14px; border: 1px solid var(--line); background: #f7f8fa; }
+.firecrawl-note strong { color: var(--ink); font-size: 12px; }
+.firecrawl-note span { color: var(--muted); font-size: 11px; line-height: 1.45; }
+.firecrawl-source-row .trend-source-fields { grid-template-columns: minmax(180px, .8fr) minmax(220px, 1.4fr); }
 .trend-schedule-grid { display: grid; grid-template-columns: 1.2fr 1.5fr .8fr; gap: 12px; margin-top: 20px; padding: 16px; border: 1px solid var(--line); background: #fafafa; }
 .trend-source-list { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
 .trend-source-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 28px; gap: 12px; align-items: center; padding: 11px 12px; border: 1px solid var(--line); background: #fff; }

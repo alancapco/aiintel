@@ -1,0 +1,62 @@
+[
+  {
+    "id": "sfc-circulars",
+    "name": "SFC Circulars",
+    "homepage": "https://apps.sfc.hk/edistributionWeb/gateway/EN/circular/",
+    "url": "https://apps.sfc.hk/edistributionWeb/gateway/EN/circular/",
+    "jurisdiction": "Hong Kong",
+    "publicationType": "circular",
+    "waitFor": 3000,
+    "extractPrompt": "Extract the list of circulars or regulatory publications visible on this page. For each item include title, publishedAt as shown, detail page url, referenceNumber if present, publicationType, and any attachmentUrls especially PDF links."
+  },
+  {
+    "id": "sgx-media-centre",
+    "name": "SGX Media Centre",
+    "homepage": "https://www.sgxgroup.com/media-centre",
+    "url": "https://www.sgxgroup.com/media-centre",
+    "jurisdiction": "Singapore",
+    "publicationType": "press release",
+    "waitFor": 4000,
+    "extractPrompt": "Extract announcements and press releases from the media centre listing. For each item include title, publishedAt as shown, detail page url, referenceNumber if present, publicationType, and any attachmentUrls especially PDF links."
+  },
+  {
+    "id": "mas-news",
+    "name": "MAS News",
+    "homepage": "https://www.mas.gov.sg/news",
+    "url": "https://www.mas.gov.sg/news",
+    "jurisdiction": "Singapore",
+    "publicationType": "press release",
+    "waitFor": 3000,
+    "extractPrompt": "Extract news releases and published updates from this MAS news listing. For each item include title, publishedAt as shown, detail page url, referenceNumber if present, publicationType, and any attachmentUrls especially PDF links. Reject maintenance or placeholder pages."
+  },
+  {
+    "id": "sso-new-legislation",
+    "name": "Singapore Statutes Online · New Legislation",
+    "homepage": "https://sso.agc.gov.sg/What's-New/New-Legislation/HTML/",
+    "url": "https://sso.agc.gov.sg/What%27s-New/New-Legislation/HTML/",
+    "jurisdiction": "Singapore",
+    "publicationType": "legislation",
+    "waitFor": 3000,
+    "extractPrompt": "Extract newly published legislation items. For each item include title, publishedAt as shown, detail page url, referenceNumber if present, publicationType as legislation, and any attachmentUrls especially PDF links."
+  },
+  {
+    "id": "hkma-news-media",
+    "name": "HKMA News and Media",
+    "homepage": "https://www.hkma.gov.hk/eng/news-and-media/",
+    "url": "https://www.hkma.gov.hk/eng/news-and-media/",
+    "jurisdiction": "Hong Kong",
+    "publicationType": "press release",
+    "waitFor": 2500,
+    "extractPrompt": "Extract press releases and relevant announcements from HKMA news and media sections. For each item include title, publishedAt as shown, detail page url, referenceNumber if present, publicationType, and any attachmentUrls especially PDF links."
+  },
+  {
+    "id": "hkma-brdr",
+    "name": "HKMA Banking Regulatory Document Repository",
+    "homepage": "https://brdr.hkma.gov.hk/eng/main",
+    "url": "https://brdr.hkma.gov.hk/eng/main",
+    "jurisdiction": "Hong Kong",
+    "publicationType": "guideline",
+    "waitFor": 4000,
+    "extractPrompt": "Extract circulars, guidelines and other banking regulatory documents from the repository listing. For each item include title, publishedAt as shown, detail page url, referenceNumber or document identifier if present, publicationType, and any attachmentUrls especially PDF links."
+  }
+]

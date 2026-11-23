@@ -195,6 +195,15 @@ The checked-in baseline list is config/english-rss.json. It includes the AI sour
 
 Use /settings to enable or disable sources, review the fetch schedule, and keep the language filter on English. A source can be disabled without deleting its definition. The next sync will omit disabled feeds.
 
+### Firecrawl regulatory engine
+
+Settings also exposes a mutually exclusive ingestion engine switch:
+
+- TrendRadar: configured English RSS/Atom feeds (default).
+- Firecrawl: the six HK/SG regulatory listing pages in config/firecrawl-sources.json (SFC Circulars, SGX Media Centre, MAS News, Singapore Statutes Online new legislation, HKMA News and Media, HKMA BRDR).
+
+When Firecrawl is selected, Sync latest Firecrawl scrapes each enabled listing with maxAge 0, follows detail pages, discovers PDF attachments (up to three per item), extracts PDF text through Firecrawl document parsing, and identifies document type, subject, reference number, and only dates that are explicitly stated. Collection failures (maintenance, blocked, empty listings) are reported per source. Set FIRECRAWL_API_KEY before running a Firecrawl sync.
+
 ### Retention and purge behavior
 
 The feed is a rolling 14-day store. On each sync, records older than 14 days are removed before latest.json is persisted. A sync response includes fetched, added, retained, and purged counts so a demo operator can see whether the source snapshot is current.
@@ -273,6 +282,10 @@ Keep credentials only in .env.local or the deployment provider’s secret store.
 ### Language
 
 - TREND_RADAR_LANGUAGE: English-only by default. The settings screen also exposes the language behavior. Set to all only when intentionally widening the feed.
+
+### Firecrawl
+
+- FIRECRAWL_API_KEY: required when Settings → Ingestion engine is set to Firecrawl. Sync scrapes the six HK/SG regulatory listing pages, follows detail pages and PDFs, and stores identified document summaries in the story queue.
 
 ## Local data and cache files
 
