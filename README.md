@@ -1,6 +1,8 @@
-# Capco AI News Intelligence Workspace
+# Capco AI Intelligence Workspace
 
-Capco AI News is a Next.js workspace for turning a short-lived stream of English AI and technology news into a reviewed, Capco-focused communication package. It combines TrendRadar/RSS ingestion, Jev-based triage, grounded editorial synthesis, image-model infographic generation, and multi-format dispatch in one human-in-the-loop workflow.
+Repository: [https://github.com/alancapco/aiintel](https://github.com/alancapco/aiintel)
+
+Capco AI Intelligence is a Next.js workspace for turning a short-lived stream of English AI, technology, and regulatory publications into a reviewed, Capco-focused communication package. It combines selectable ingestion (TrendRadar/RSS or Firecrawl regulatory scrape), Jev-based triage, grounded editorial synthesis, image-model infographic generation, and multi-format dispatch in one human-in-the-loop workflow.
 
 The application is designed for consultants and editorial operators who need to answer four questions in sequence:
 
@@ -17,7 +19,12 @@ The application intentionally keeps the source snapshot fresh. Ingested news is 
 
 Route: /
 
-The dashboard loads the persisted TrendRadar snapshot and exposes a manual Sync latest TrendRadar action. Syncing fetches every enabled RSS source, parses RSS or Atom entries, filters for English, merges the result with the current snapshot, applies the 14-day retention window, and reports telemetry such as fetched, retained, added, duplicate, failed, and purged records.
+The dashboard loads the persisted source snapshot and exposes a manual sync action for the engine selected on `/settings`:
+
+- **TrendRadar** — Sync latest TrendRadar fetches every enabled English RSS/Atom source, merges with the current snapshot, applies the 14-day retention window, and reports fetched, retained, added, failed, and purged counts.
+- **Firecrawl** — Sync latest Firecrawl scrapes the enabled HK/SG regulatory listing pages, follows detail pages and PDFs, identifies document content, and reports publication and PDF extract telemetry.
+
+Only one engine runs per sync. Switch engines on Settings, save, then sync from Screen 01.
 
 The retained stories are sent through the Jev triage layer. Jev performs semantic deduplication and returns a score with four visible dimensions:
 
@@ -81,8 +88,11 @@ flowchart LR
   UI --> S4["Screen 04<br/>Preview and dispatch"]
 
   S1 --> SyncAPI["/api/trendradar"]
-  SyncAPI --> RSS["Enabled English RSS sources"]
-  SyncAPI --> Snapshot["data/trendradar/latest.json"]
+  SyncAPI --> Engine{"Settings engine"}
+  Engine -->|trendradar| RSS["Enabled English RSS sources"]
+  Engine -->|firecrawl| Firecrawl["Firecrawl listings and PDFs"]
+  RSS --> Snapshot["data/trendradar/latest.json"]
+  Firecrawl --> Snapshot
 
   S1 --> RankAPI["/api/triage-rank"]
   RankAPI --> Jev["Jev / TypeSafe API"]
@@ -103,15 +113,17 @@ flowchart LR
 
 ### Main components
 
-- app/page.tsx: server entry point for Screen 01; loads the current TrendRadar feed.
+- app/page.tsx: server entry point for Screen 01; loads the current feed and selected ingestion engine.
 - components/dashboard/CommandCenter.tsx: ingestion telemetry, filters, Jev ranking controls, story selection, synthesis, and Stage 01 handoff.
 - app/editions/[id]/page.tsx: editorial editing and HITL Gate 1.
 - app/infographics/[id]/page.tsx: visual style/layout selection, artwork generation, visual confirmation, and HITL Gate 2.
 - app/dispatch/page.tsx: mobile/email/HTML preview, export controls, dispatch checklist, and HITL Gate 3.
-- app/settings/page.tsx: TrendRadar source, fetch schedule, language, and Jev settings.
+- app/settings/page.tsx: ingestion engine picker, TrendRadar/Firecrawl sources, fetch schedule, and Jev settings.
 - app/sources/page.tsx and app/archive/page.tsx: source inspection and dispatched/archive views.
-- lib/trendradar.ts: snapshot types, 14-day rolling retention, and persistence.
+- lib/trendradar.ts: snapshot types (including Firecrawl publication fields), 14-day rolling retention, and persistence.
 - lib/rss-feeds.ts: RSS/Atom fetching, XML parsing, English filtering, and sync telemetry.
+- lib/firecrawl.ts and lib/firecrawl-feeds.ts: Firecrawl scrape client, PDF discovery/parse, document identification, and snapshot merge.
+- config/firecrawl-sources.json: default SFC, SGX, MAS, SSO, and HKMA listing sources.
 - lib/jev-triage.server.ts: Jev API calls, semantic deduplication, weighted triage scoring, and deterministic fallback.
 - lib/weekly-intelligence.ts: grounded summaries, Capco PoV, actions, and infographic direction.
 - lib/weekly-intelligence-cache.server.ts: reusable weekly brief cache.
@@ -121,14 +133,14 @@ flowchart LR
 
 ### API routes
 
-- GET/POST /api/trendradar: read the current snapshot or run a fresh RSS sync.
+- GET/POST /api/trendradar: read the current snapshot or run a fresh sync for the selected engine (RSS or Firecrawl).
 - POST /api/triage-rank: deduplicate and rank retained stories with Jev.
 - POST /api/weekly-intelligence: create a grounded weekly editorial brief.
 - GET/POST /api/editorial-handoff: save and read Stage 01, Stage 02, and Stage 03 bundles.
 - POST /api/generate-art: generate or retrieve infographic artwork.
 - POST /api/ocr: OCR service endpoint; visual overlay use is currently disabled.
 - GET/POST /api/edition-status: read or update dispatch history and sent-story flags.
-- GET/POST /api/trendradar-settings: manage sources, schedule, and language settings.
+- GET/POST /api/trendradar-settings: manage ingestion engine, RSS/Firecrawl sources, and schedule.
 - GET/POST /api/jev-settings: manage Jev criteria settings.
 - POST /api/render-infographic: render/export visual assets.
 - POST /api/email: prepare email-oriented output.
@@ -138,8 +150,8 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  A["TrendRadar snapshot and RSS feeds"] --> B["Merge enabled feed results"]
-  B --> C["English-language filter"]
+  A["Selected engine: TrendRadar RSS or Firecrawl"] --> B["Sync enabled sources"]
+  B --> C["Normalize into story snapshot"]
   C --> D["14-day rolling retention"]
   D --> E["Jev semantic deduplication"]
   E --> F["Jev weighted scoring"]
@@ -170,24 +182,28 @@ stateDiagram-v2
   Sent --> [*]
 ```
 
-## TrendRadar and “TechRadar” integration
+## Ingestion engines
 
-The upstream project is the user’s TrendRadar repository:
+Operators choose one ingestion engine on `/settings`. Sync on Screen 01 uses only that engine.
+
+### TrendRadar and “TechRadar”
+
+The optional upstream TrendRadar repository is:
 
 https://github.com/alanyoungcy/trendradar-capco
 
-TrendRadar is the upstream repository and GitHub Actions source. It is not the TechRadar news website. In the UI, “TrendRadar” refers to the upstream feed/snapshot workflow and this application’s local ingestion layer.
+TrendRadar is the upstream repository and GitHub Actions source. It is not the TechRadar news website. In the UI, “TrendRadar” refers to the upstream feed/snapshot workflow and this application’s local RSS ingestion layer.
 
 The intended relationship is:
 
-1. TrendRadar GitHub Actions produces or updates its latest source snapshot.
-2. This AI News application can also fetch the configured English RSS feeds directly through POST /api/trendradar.
-3. The enabled source list and schedule are managed on /settings and persisted in data/trendradar/settings.json during local development.
-4. A sync fetches all enabled feeds, parses RSS/Atom items, removes obvious non-English records, merges the current snapshot, applies the 14-day window, and writes data/trendradar/latest.json.
+1. TrendRadar GitHub Actions can produce or update an upstream source snapshot.
+2. This application can also fetch the configured English RSS feeds directly through POST `/api/trendradar` when the engine is TrendRadar.
+3. The enabled source list and schedule are managed on `/settings` and persisted in `data/trendradar/settings.json` during local development.
+4. A TrendRadar sync fetches all enabled feeds, parses RSS/Atom items, removes obvious non-English records, merges the current snapshot, applies the 14-day window, and writes `data/trendradar/latest.json`.
 5. Screen 01 sends the retained set to Jev for deduplication and ranking.
 6. The operator selects stories, runs grounded synthesis, approves the content, generates the visual, and dispatches the final package.
 
-A GitHub Actions job in the TrendRadar repository can continue to refresh the upstream snapshot on its normal schedule. For a local demo, click Sync latest TrendRadar in Screen 01 so the application runs the configured RSS pull immediately. The app does not auto-sync an empty demo feed; this makes the start of a demo explicit and prevents a hidden network call from changing the screen unexpectedly.
+For a local demo, select TrendRadar on Settings, save, then click Sync latest TrendRadar on Screen 01. The app does not auto-sync an empty demo feed; this makes the start of a demo explicit.
 
 ### RSS source configuration
 
@@ -197,12 +213,22 @@ Use /settings to enable or disable sources, review the fetch schedule, and keep 
 
 ### Firecrawl regulatory engine
 
-Settings also exposes a mutually exclusive ingestion engine switch:
+Firecrawl is the alternate engine for HK/SG regulatory monitoring. The default source list is `config/firecrawl-sources.json`:
 
-- TrendRadar: configured English RSS/Atom feeds (default).
-- Firecrawl: the six HK/SG regulatory listing pages in config/firecrawl-sources.json (SFC Circulars, SGX Media Centre, MAS News, Singapore Statutes Online new legislation, HKMA News and Media, HKMA BRDR).
+- SFC Circulars
+- SGX Media Centre
+- MAS News
+- Singapore Statutes Online · New Legislation
+- HKMA News and Media
+- HKMA Banking Regulatory Document Repository
 
-When Firecrawl is selected, Sync latest Firecrawl scrapes each enabled listing with maxAge 0, follows detail pages, discovers PDF attachments (up to three per item), extracts PDF text through Firecrawl document parsing, and identifies document type, subject, reference number, and only dates that are explicitly stated. Collection failures (maintenance, blocked, empty listings) are reported per source. Set FIRECRAWL_API_KEY before running a Firecrawl sync.
+When Firecrawl is selected and saved:
+
+1. Set `FIRECRAWL_API_KEY` in `.env.local` and restart the dev server if needed.
+2. Enable or disable individual regulatory sites on `/settings`.
+3. Click Sync latest Firecrawl on Screen 01.
+
+Each sync scrapes enabled listings with `maxAge: 0`, follows detail pages, discovers PDF attachments (up to three per item, eight publications per source), extracts PDF text through Firecrawl document parsing, and identifies document type, subject, reference number, and only dates that are explicitly stated. Maintenance pages, blocked responses, and empty listings are reported as source failures. PDF extract counts appear in the sync toast and telemetry.
 
 ### Retention and purge behavior
 
@@ -239,8 +265,8 @@ Requirements:
 Install and run locally:
 
 ```bash
-git clone https://github.com/alanyoungcy/ainews.git
-cd ainews
+git clone https://github.com/alancapco/aiintel.git
+cd aiintel
 npm install
 cp .env.example .env.local
 npm run dev
@@ -302,14 +328,14 @@ The project uses JSON persistence for a simple, inspectable demo:
 
 Runtime and cache JSON files are ignored by Git. The baseline English source definitions and discovery references under config/ are checked in.
 
-To start a clean demo, use the application’s clear/reset action if present, or remove the runtime JSON files listed above while the development server is stopped. Keep config/english-rss.json and .env.local intact.
+To start a clean demo, use the application’s clear/reset action if present, or remove the runtime JSON files listed above while the development server is stopped. Keep `config/english-rss.json`, `config/firecrawl-sources.json`, and `.env.local` intact.
 
 ## Demo walkthrough
 
-1. Start the application and open /settings.
-2. Confirm that the desired RSS sources are enabled and the language is English.
-3. Return to / and click Sync latest TrendRadar.
-4. Review fetched, retained, added, duplicate, failed, and purged telemetry.
+1. Start the application and open `/settings`.
+2. Choose TrendRadar or Firecrawl, enable the desired sources, and save. For Firecrawl, ensure `FIRECRAWL_API_KEY` is set.
+3. Return to `/` and click Sync latest TrendRadar or Sync latest Firecrawl.
+4. Review fetched, retained, PDF (Firecrawl), failed, and purged telemetry.
 5. Run Jev triage if the screen asks for ranking.
 6. Click the sort controls to compare Jev score, newest, oldest, recency, AI relevance, hype/trend, and Capco impact.
 7. Use the date-window and minimum-score filters.
@@ -326,11 +352,11 @@ An edition is not tied to a fixed “Week 42” label. It can be created wheneve
 
 ### The dashboard shows only a small stub set
 
-Click Sync latest TrendRadar. The empty demo state is intentional. Verify the enabled source list on /settings, then inspect sync telemetry for failed feeds or purged records.
+Click the sync button for the selected engine. The empty demo state is intentional. Verify the engine and enabled source list on `/settings`, then inspect sync telemetry for failed feeds or purged records.
 
 ### The sync button returns no stories
 
-Check network access and the failed-source telemetry. Some publishers block automated requests or change their RSS URL. Disable a failing source or update it on /settings, then sync again.
+Check network access and the failed-source telemetry. For TrendRadar, some publishers block automated requests or change their RSS URL. For Firecrawl, confirm `FIRECRAWL_API_KEY`, then inspect per-source failures such as maintenance or blocked listing pages. Disable a failing source or update it on `/settings`, then sync again.
 
 ### Jev scores are missing
 
@@ -365,14 +391,16 @@ Run both before committing changes. The lint script performs a TypeScript no-emi
 
 ## GitHub Actions relationship
 
-TrendRadar remains the upstream scheduled fetcher. A typical deployment arrangement is:
+When TrendRadar is the selected engine, the optional upstream TrendRadar repository can remain the scheduled fetcher:
 
 - TrendRadar GitHub Actions refreshes the upstream snapshot on its schedule.
-- This application’s local or deployed /api/trendradar endpoint performs an on-demand RSS sync when the operator clicks Sync latest TrendRadar.
+- This application’s local or deployed `/api/trendradar` endpoint performs an on-demand RSS sync when the operator clicks Sync latest TrendRadar.
 - A separate workflow can call the endpoint or copy the upstream latest snapshot into the application’s data store, depending on the deployment environment.
 
-Keep the GitHub Actions secret configuration in the repository that owns the workflow. Keep AI and Jev secrets in the AI News deployment environment. Never copy API keys into the snapshot or commit them to either repository.
+Firecrawl syncs are on-demand from this application and require `FIRECRAWL_API_KEY` in the deployment environment.
+
+Keep the GitHub Actions secret configuration in the repository that owns the workflow. Keep AI, Jev, and Firecrawl secrets in the AI Intelligence deployment environment. Never copy API keys into the snapshot or commit them to either repository.
 
 ## License and source attribution
 
-This repository is an internal Capco-oriented prototype. Respect each publisher’s terms, robots policy, and RSS licensing when configuring sources. The application stores feed metadata and links for editorial review; it should not be treated as a replacement for the original publisher or the upstream TrendRadar project.
+This repository is an internal Capco-oriented prototype. Respect each publisher’s terms, robots policy, RSS licensing, and site access rules when configuring sources. The application stores feed metadata, links, and extracted regulatory text for editorial review; it should not be treated as a replacement for the original publisher or the upstream TrendRadar project.
