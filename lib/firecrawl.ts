@@ -429,9 +429,14 @@ export async function enrichListingItem(item: FirecrawlListingItem, source: Fire
 }
 
 export function publicationStableId(sourceId: string, publication: FirecrawlPublication) {
-  const key = publication.referenceNumber
-    || publication.attachmentUrls[0]
-    || publication.url
-    || publication.title;
-  return `firecrawl-${sourceId}-${hash(String(key).toLowerCase())}`;
+  // Never key only on a short shared label like "CIR" — many HKMA/SFC items share it.
+  const reference = (publication.referenceNumber || "").trim();
+  const uniqueReference = reference.length >= 6 ? reference : "";
+  const key = [
+    publication.url || "",
+    publication.attachmentUrls[0] || "",
+    uniqueReference,
+    publication.title || "",
+  ].filter(Boolean).join("|") || publication.title || "publication";
+  return `firecrawl-${sourceId}-${hash(key.toLowerCase())}`;
 }

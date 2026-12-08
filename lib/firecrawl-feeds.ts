@@ -94,7 +94,16 @@ export async function syncConfiguredFirecrawlSources(baseFeed: TrendRadarFeed) {
   // the selected engine only. Hotlist rows from an upstream snapshot are kept.
   const retained = baseFeed.items.filter((item) => item.kind === "hotlist");
   const existingUrls = new Set(retained.map((item) => item.url).filter(Boolean));
-  const dedupedLive = liveItems.filter((item) => !item.url || !existingUrls.has(item.url));
+  const seenIds = new Set<string>();
+  const seenUrls = new Set(existingUrls);
+  const dedupedLive: TrendRadarItem[] = [];
+  for (const item of liveItems) {
+    if (item.url && seenUrls.has(item.url)) continue;
+    if (seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    if (item.url) seenUrls.add(item.url);
+    dedupedLive.push(item);
+  }
   const items = [...retained, ...dedupedLive];
   const firecrawlItems = items.filter((item) => item.kind === "firecrawl");
 

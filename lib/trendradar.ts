@@ -69,14 +69,40 @@ const fallbackFeed: TrendRadarFeed = {
   items: [],
 };
 
+function hashKey(value: string) {
+  let result = 2166136261;
+  for (let index = 0; index < value.length; index += 1) result = Math.imul(result ^ value.charCodeAt(index), 16777619);
+  return (result >>> 0).toString(16);
+}
+
+/** Repair duplicate Firecrawl ids from older syncs that keyed only on shared labels like "CIR". */
+export function uniquifyTrendRadarItems(items: TrendRadarItem[]): TrendRadarItem[] {
+  const seen = new Set<string>();
+  return items.map((item) => {
+    let id = item.id;
+    if (seen.has(id)) {
+      const fallback = `${item.sourceId}|${item.url ?? ""}|${item.title}|${item.publishedAt ?? ""}`;
+      id = item.kind === "firecrawl"
+        ? `firecrawl-${item.sourceId}-${hashKey(fallback.toLowerCase())}`
+        : `${item.id}-${hashKey(fallback.toLowerCase())}`;
+    }
+    // If the repaired id also collides, append a counter-free second hash of title alone.
+    if (seen.has(id)) id = `${id}-${hashKey(item.title.toLowerCase())}`;
+    seen.add(id);
+    return id === item.id ? item : { ...item, id };
+  });
+}
+
 export function getTrendRadarFeed(): TrendRadarFeed {
   try {
     const filePath = path.join(process.cwd(), "data", "trendradar", "latest.json");
     const feed = JSON.parse(fs.readFileSync(filePath, "utf8")) as TrendRadarFeed;
-    const pruned = pruneTrendRadarFeed(feed);
+    const uniquified = recalculateSource(feed, uniquifyTrendRadarItems(feed.items));
+    const pruned = pruneTrendRadarFeed(uniquified);
     const filtered = filterTrendRadarLanguage(pruned);
+    const idsChanged = uniquified.items.some((item, index) => item.id !== feed.items[index]?.id) || uniquified.items.length !== feed.items.length;
     const sourceCountsStale = feed.source.totalItems !== filtered.source.totalItems || feed.source.hotListItems !== filtered.source.hotListItems || feed.source.rssItems !== filtered.source.rssItems || (feed.source.firecrawlItems ?? 0) !== (filtered.source.firecrawlItems ?? 0) || feed.source.platformCount !== filtered.source.platformCount || feed.source.rssFeedCount !== filtered.source.rssFeedCount || (feed.source.firecrawlSourceCount ?? 0) !== (filtered.source.firecrawlSourceCount ?? 0);
-    if (pruned.items.length !== feed.items.length || filtered.items.length !== pruned.items.length || sourceCountsStale) {
+    if (idsChanged || pruned.items.length !== feed.items.length || filtered.items.length !== pruned.items.length || sourceCountsStale) {
       persistTrendRadarFeed(filtered);
     }
     return filtered;

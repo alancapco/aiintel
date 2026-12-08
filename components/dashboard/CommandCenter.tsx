@@ -163,7 +163,20 @@ export function CommandCenter({ trendRadar, ingestionEngine = "trendradar" }: { 
     return storyHistoryFilter === "All stories" || (storyHistoryFilter === "Previously dispatched" ? dispatched : !dispatched);
   }), [dispatchedStories, jevOrderedItems, storyHistoryFilter]);
   const sourceCandidates = useMemo(() => showAllStories ? eligibleItems : jevScores && Object.keys(jevScores).length ? eligibleItems.slice(0, 8) : selectWeeklyCandidates({ ...feed, items: eligibleItems }, 8), [eligibleItems, feed, jevScores, showAllStories]);
-  const queueStories = useMemo(() => aiBrief ? aiBrief.brief.stories.map(briefStory) : sourceCandidates.map((item, index) => feedStory(item, index, jevScores[item.id])), [aiBrief, sourceCandidates, jevScores]);
+  const queueStories = useMemo(() => {
+    if (aiBrief) return aiBrief.brief.stories.map(briefStory);
+    const seen = new Set<string>();
+    return sourceCandidates.map((item, index) => {
+      const story = feedStory(item, index, jevScores[item.id]);
+      if (!seen.has(story.id)) {
+        seen.add(story.id);
+        return story;
+      }
+      const unique = { ...story, id: `${story.id}-${index}` };
+      seen.add(unique.id);
+      return unique;
+    });
+  }, [aiBrief, sourceCandidates, jevScores]);
   const sortedQueueStories = useMemo(() => [...queueStories].sort((left, right) => {
     if (sortMode === "Newest" || sortMode === "Oldest") {
       const leftDate = left.publishedAt ? Date.parse(left.publishedAt) : 0;
