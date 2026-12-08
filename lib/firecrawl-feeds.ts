@@ -1,3 +1,4 @@
+import { normalizePublishedAt } from "@/lib/display-date";
 import { enrichListingItem, getFirecrawlApiKey, publicationStableId, scrapeListingSource, type FirecrawlPublication } from "@/lib/firecrawl";
 import { pruneTrendRadarFeed, type TrendRadarFeed, type TrendRadarItem } from "@/lib/trendradar";
 import { getTrendRadarSettings } from "@/lib/trendradar-settings.server";
@@ -33,7 +34,7 @@ function toFeedItem(sourceId: string, sourceName: string, jurisdiction: string, 
     source: sourceName,
     rank: null,
     url: canonicalUrl,
-    publishedAt: publication.publishedAt,
+    publishedAt: normalizePublishedAt(publication.publishedAt),
     summary: buildSummary(publication),
     author: null,
     firstSeenAt: now,

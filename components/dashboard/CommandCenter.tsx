@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { formatUtcDate } from "@/lib/display-date";
 import type { TrendRadarFeed, TrendRadarItem } from "@/lib/trendradar";
 import type { IngestionEngine } from "@/lib/trendradar-settings";
 import { selectWeeklyCandidates, type WeeklyBriefResult } from "@/lib/weekly-intelligence";
@@ -40,21 +41,6 @@ type SyncStats = {
   pdfsParsed?: number;
   pdfsFailed?: number;
 };
-
-const UTC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function formatUtcDate(value: string | null, withTime = false) {
-  if (!value) return withTime ? "Awaiting first sync" : "Today";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return withTime ? "Unknown snapshot time" : "Unknown";
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = UTC_MONTHS[date.getUTCMonth()];
-  if (!withTime) return `${day} ${month}`;
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
-  const seconds = String(date.getUTCSeconds()).padStart(2, "0");
-  return `${day} ${month} ${date.getUTCFullYear()}, ${hours}:${minutes}:${seconds} UTC`;
-}
 
 function feedStory(item: TrendRadarItem, index: number, jevScore?: JevTriageScore): QueueStory {
   const text = `${item.title} ${item.summary ?? ""} ${item.documentType ?? ""}`;

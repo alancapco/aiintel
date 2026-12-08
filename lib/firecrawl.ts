@@ -1,7 +1,7 @@
 import type { FirecrawlSource } from "@/lib/trendradar-settings";
 import type { ExtractionStatus } from "@/lib/trendradar";
 
-const FIRECRAWL_API = "https://api.firecrawl.dev/v1/scrape";
+const FIRECRAWL_API = "https://api.firecrawl.dev/v2/scrape";
 const LISTING_TIMEOUT_MS = 90000;
 const PDF_TIMEOUT_MS = 120000;
 const MAX_PDFS_PER_ITEM = 3;
@@ -150,7 +150,18 @@ function asString(value: unknown) {
 
 function asStringArray(value: unknown) {
   if (!Array.isArray(value)) return [];
-  return value.map((item) => asString(item)).filter((item): item is string => Boolean(item));
+  return value.map((item) => {
+    if (typeof item === "string") return asString(item);
+    if (item && typeof item === "object") {
+      const record = item as Record<string, unknown>;
+      return asString(record.url) || asString(record.href);
+    }
+    return null;
+  }).filter((item): item is string => Boolean(item));
+}
+
+function jsonFormat(schema: Record<string, unknown>, prompt: string) {
+  return { type: "json" as const, schema, prompt };
 }
 
 function truncateText(value: string | null | undefined, max = MAX_EXTRACTED_TEXT_CHARS) {
@@ -244,14 +255,15 @@ function pdfLinksFromMarkdown(markdown: string | null | undefined, baseUrl: stri
 export async function scrapeListingSource(source: FirecrawlSource) {
   const payload = await firecrawlScrape({
     url: source.url,
-    formats: ["markdown", "links", "json"],
+    formats: [
+      "markdown",
+      "links",
+      jsonFormat(listingSchema, source.extractPrompt || "Extract publication listing items with titles, dates, detail URLs, and PDF attachment URLs."),
+    ],
     waitFor: source.waitFor || undefined,
     timeout: LISTING_TIMEOUT_MS,
-    parsePDF: false,
-    jsonOptions: {
-      schema: listingSchema,
-      prompt: source.extractPrompt || "Extract publication listing items with titles, dates, detail URLs, and PDF attachment URLs.",
-    },
+    parsers: [],
+    onlyMainContent: false,
   }, LISTING_TIMEOUT_MS);
 
   const markdown = payload.data?.markdown ?? "";
@@ -289,14 +301,13 @@ export async function scrapeAndIdentifyPdf(url: string): Promise<FirecrawlPdfRes
   try {
     const payload = await firecrawlScrape({
       url,
-      formats: ["markdown", "json"],
+      formats: [
+        "markdown",
+        jsonFormat(documentIdentitySchema, "Identify this regulatory or official document. Use only facts present in the extracted text. Do not invent effective dates or deadlines."),
+      ],
       maxAge: 0,
-      parsePDF: true,
       timeout: PDF_TIMEOUT_MS,
-      jsonOptions: {
-        schema: documentIdentitySchema,
-        prompt: "Identify this regulatory or official document. Use only facts present in the extracted text. Do not invent effective dates or deadlines.",
-      },
+      onlyMainContent: false,
     }, PDF_TIMEOUT_MS);
 
     const markdown = truncateText(payload.data?.markdown, MAX_EXTRACTED_TEXT_CHARS * 2) || "";
@@ -375,13 +386,12 @@ export async function enrichListingItem(item: FirecrawlListingItem, source: Fire
     try {
       const payload = await firecrawlScrape({
         url: detailUrl || source.url,
-        formats: ["json"],
+        formats: [
+          jsonFormat(documentIdentitySchema, `Identify this publication titled "${item.title}". Use only facts on the page.`),
+        ],
         maxAge: 0,
         timeout: LISTING_TIMEOUT_MS,
-        jsonOptions: {
-          schema: documentIdentitySchema,
-          prompt: `Identify this publication titled "${item.title}". Use only facts on the page.`,
-        },
+        onlyMainContent: false,
       }, LISTING_TIMEOUT_MS);
       identity = mergeIdentity(identity, parseIdentity(payload.data?.json));
     } catch {

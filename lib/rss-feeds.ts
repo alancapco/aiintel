@@ -1,3 +1,4 @@
+import { normalizePublishedAt } from "@/lib/display-date";
 import { pruneTrendRadarFeed, type TrendRadarFeed, type TrendRadarItem } from "@/lib/trendradar";
 import { getTrendRadarSettings } from "@/lib/trendradar-settings.server";
 import type { TrendRadarSource } from "@/lib/trendradar-settings";
@@ -40,7 +41,7 @@ function parseItems(xml: string, source: RssSource): TrendRadarItem[] {
       source: source.name,
       rank: null,
       url,
-      publishedAt,
+      publishedAt: normalizePublishedAt(publishedAt),
       summary,
       author: tagValue(block, "author") || tagValue(block, "creator"),
       firstSeenAt: new Date().toISOString(),

@@ -228,7 +228,7 @@ When Firecrawl is selected and saved:
 2. Enable or disable individual regulatory sites on `/settings`.
 3. Click Sync latest Firecrawl on Screen 01.
 
-Each sync scrapes enabled listings with `maxAge: 0`, follows detail pages, discovers PDF attachments (up to three per item, eight publications per source), extracts PDF text through Firecrawl document parsing, and identifies document type, subject, reference number, and only dates that are explicitly stated. Maintenance pages, blocked responses, and empty listings are reported as source failures. PDF extract counts appear in the sync toast and telemetry.
+Each sync uses the Firecrawl **v2** scrape API (`https://api.firecrawl.dev/v2/scrape`) with `maxAge: 0`, follows detail pages, discovers PDF attachments (up to three per item, eight publications per source), extracts PDF text through Firecrawl document parsing, and identifies document type, subject, reference number, and only dates that are explicitly stated. Maintenance pages, blocked responses, and empty listings are reported as source failures. PDF extract counts appear in the sync toast and telemetry.
 
 ### Retention and purge behavior
 
