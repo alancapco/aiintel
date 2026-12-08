@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/app-shell/AppShell";
 import { Icon } from "@/components/ui/Icon";
+import { apiUrl } from "@/lib/base-path";
 import type { WeeklyBriefResult, WeeklyStory } from "@/lib/weekly-intelligence";
 
 type BriefStatus = "loading" | "ready" | "fallback" | "error";
@@ -41,6 +43,7 @@ function chooseLatestStage02(local: Stage02Handoff | null, remote: Stage02Handof
 }
 
 export default function InfographicPage() {
+  const router = useRouter();
   const [handoff, setHandoff] = useState<Stage02Handoff | null>(null);
   const [aiBrief, setAiBrief] = useState<WeeklyBriefResult | null>(null);
   const [briefStatus, setBriefStatus] = useState<BriefStatus>("loading");
@@ -80,7 +83,7 @@ export default function InfographicPage() {
     let cancelled = false;
     async function restore() {
       let local = readLocalStage02();
-      try { const response = await fetch("/api/editorial-handoff?stage=stage02", { cache: "no-store" }); if (response.ok) { const payload = await response.json() as { handoff?: Stage02Handoff | null }; if (payload.handoff) local = chooseLatestStage02(local, payload.handoff); } } catch { /* local remains available */ }
+      try { const response = await fetch(apiUrl("/api/editorial-handoff?stage=stage02"), { cache: "no-store" }); if (response.ok) { const payload = await response.json() as { handoff?: Stage02Handoff | null }; if (payload.handoff) local = chooseLatestStage02(local, payload.handoff); } } catch { /* local remains available */ }
       if (cancelled) return;
       if (local?.brief) applyHandoff(local);
       else { setBriefStatus("error"); setBriefError("Stage 02 approval handoff is not available. Return to Editorial Review and approve a story first."); logActivity("Waiting for a locked Stage 02 bundle"); }
@@ -132,7 +135,7 @@ export default function InfographicPage() {
     if (!aiBrief || (!nextSelectedStory && !visualCleared && nextStatus !== "confirmed-no-visual")) return;
     const next: Stage03Handoff = { version: 2, savedAt: new Date().toISOString(), brief: aiBrief, stage02: handoff, stories: approvedStories, selectedStory: nextSelectedStory, visualStyle: { id: selectedVisualStyle.id, name: selectedVisualStyle.name }, layout: { id: selectedArchetype.id, name: selectedArchetype.name }, infographic, metrics, overlays: nextOverlays, artworkUrl: nextArtworkUrl, referenceImage, watermark, legalScrim, status: nextStatus };
     try { window.localStorage.setItem("capco-stage03-handoff", JSON.stringify(next)); window.localStorage.setItem("capco-infographic-artwork", nextArtworkUrl ?? ""); } catch { /* server copy remains available */ }
-    void fetch("/api/editorial-handoff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage: "stage03", handoff: next }) }).catch(() => undefined);
+    void fetch(apiUrl("/api/editorial-handoff"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage: "stage03", handoff: next }) }).catch(() => undefined);
   }
 
   async function generateArtwork() {
@@ -140,7 +143,7 @@ export default function InfographicPage() {
     if (!confirmed) confirmStory();
     setArtworkStatus("generating"); setSaved(false); logActivity(`Generating ${selectedVisualStyle.name} · ${selectedArchetype.name}`);
     try {
-      const response = await fetch("/api/generate-art", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: aiBrief.brief, story: selectedStory, archetype: selectedArchetype.name, layout: selectedArchetype.name, visualStyle: selectedVisualStyle.name, prompt, seed, includeText: true, referenceImage, textPlan }) });
+      const response = await fetch(apiUrl("/api/generate-art"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: aiBrief.brief, story: selectedStory, archetype: selectedArchetype.name, layout: selectedArchetype.name, visualStyle: selectedVisualStyle.name, prompt, seed, includeText: true, referenceImage, textPlan }) });
       const result = await response.json() as { status?: ArtworkStatus; output?: string | null; model?: string; cached?: boolean; message?: string };
       if (!response.ok) throw new Error(result.message ?? `Artwork service returned ${response.status}`);
       if (result.output) { setArtworkUrl(result.output); setArtworkModel(result.model ?? "configured image model"); setArtworkStatus(result.cached ? "cached" : "generated"); setOverlays([]); setOcrStatus("idle"); logActivity(result.cached ? "Artwork restored from visual memory · editor overlays remain off" : "Image model returned the story visual · editor overlays remain off"); persistStage03Handoff(result.output, []); }
@@ -167,6 +170,6 @@ export default function InfographicPage() {
       <main className="studio-canvas-column"><div className="studio-canvas-wrap"><div className={`studio-canvas ${artworkUrl ? "has-artwork" : ""} visual-${visualStyle} layout-${archetype}`} style={artworkUrl ? { backgroundImage: `url(${artworkUrl})` } : undefined} /></div><div className="studio-canvas-status"><span><i className={`status-dot ${artworkUrl ? "green" : visualCleared ? "green" : "orange"}`} />{visualCleared ? "No visual requested for this edition" : artworkLabel}</span><span>{visualCleared ? "Empty visual confirmed · story set remains locked for dispatch" : "Image-model text only · editor overlays disabled"}</span></div><div className="activity-timeline"><div className="activity-heading"><span>Generation activity</span><small>Story and asset handoff log</small></div>{activity.map((item, index) => <div key={`${item}-${index}`} className="activity-row"><i className={index === activity.length - 1 && artworkStatus === "generating" ? "activity-spinner" : "activity-dot"} /><span>{item}</span></div>)}</div></main>
       <aside className="studio-inspector panel"><div className="studio-panel-heading"><div><span className="section-kicker">06 · Source locks</span><h2>Artwork controls</h2></div><span className="lock-label locked">Fact-locked</span></div>{selectedStory ? <><div className="source-lock-card"><span>Confirmed provenance</span><strong>{selectedStory.source}</strong><small>{selectedStory.url ?? "TrendRadar source record"}</small><p>{selectedStory.fact}</p></div><div className="source-lock-card capco"><span>Capco PoV</span><p>{selectedStory.capcoImplication}</p></div></> : <div className="empty-studio">{visualCleared ? "No visual requested. The locked Gate 1 story set will still move to Stage 04." : "Approve a story in Stage 02 to unlock source locks."}</div>}<div className="studio-control-block"><span className="studio-control-label">Editor overlays</span><div className="source-lock-card"><p>OCR detection and deterministic text overlays are disabled for this visual pass. Text generated by the image model remains embedded in the artwork.</p></div></div><div className="studio-control-block"><span className="studio-control-label">Brand guardrails</span><button className="guardrail-row" onClick={() => setWatermark((value) => !value)}><span><strong>Institutional watermark</strong><small>Capco Intelligence Studio</small></span><span className={`toggle ${watermark ? "on" : ""}`}><i /></span></button><button className="guardrail-row" onClick={() => setLegalScrim((value) => !value)}><span><strong>Legal-clearance scrim</strong><small>Source footer remains visible</small></span><span className={`toggle ${legalScrim ? "on" : ""}`}><i /></span></button></div><div className="signoff-card"><span>HITL Gate 2</span><strong>{signedOff ? (visualCleared ? "No visual sign-off recorded" : "Lead consultant sign-off recorded") : visualCleared ? "Confirm the empty visual" : "Review generated artwork"}</strong><small>{signedOff ? "Stage 04 publishing bundle is ready." : visualCleared ? "This edition can proceed without an infographic." : "Confirm the generated visual when it is ready."}</small><button className="button dark full" onClick={() => visualCleared ? confirmNoVisual() : (() => { setSignedOff(true); persistStage03Handoff(); })()} disabled={signedOff || (!artworkUrl && !visualCleared)}><Icon name="check" size={15} />{signedOff ? (visualCleared ? "No visual confirmed" : "Visual confirmed") : visualCleared ? "Confirm no visual" : "Confirm visual"}</button></div></aside>
     </div>
-    <div className="handoff-bar"><div><strong>{signedOff ? (visualCleared ? "No visual confirmed" : "Visual confirmed") : artworkUrl ? "Generated artwork ready for review" : visualCleared ? "Empty visual ready for confirmation" : "Visual curation in progress"}</strong><span>{selectedStory ? `Selected story · ${selectedStory.source}` : visualCleared ? `${approvedStories.length} locked stories will still be dispatched` : "Stage 02 story handoff required"}</span><small>{signedOff ? "Stage 04 publishing bundle unlocked" : "Story set remains linked even when no infographic is requested"}</small></div><div><button className="button utility" onClick={() => { persistStage03Handoff(); setSaved(true); }}>{saved ? "Saved to bundle" : "Save visual bundle"}</button><button className="button dark" disabled={!signedOff} onClick={() => { persistStage03Handoff(); window.location.href = "/dispatch"; }}>Advance to Stage 04 <Icon name="arrow" size={16} /></button></div></div>
+    <div className="handoff-bar"><div><strong>{signedOff ? (visualCleared ? "No visual confirmed" : "Visual confirmed") : artworkUrl ? "Generated artwork ready for review" : visualCleared ? "Empty visual ready for confirmation" : "Visual curation in progress"}</strong><span>{selectedStory ? `Selected story · ${selectedStory.source}` : visualCleared ? `${approvedStories.length} locked stories will still be dispatched` : "Stage 02 story handoff required"}</span><small>{signedOff ? "Stage 04 publishing bundle unlocked" : "Story set remains linked even when no infographic is requested"}</small></div><div><button className="button utility" onClick={() => { persistStage03Handoff(); setSaved(true); }}>{saved ? "Saved to bundle" : "Save visual bundle"}</button><button className="button dark" disabled={!signedOff} onClick={() => { persistStage03Handoff(); router.push("/dispatch"); }}>Advance to Stage 04 <Icon name="arrow" size={16} /></button></div></div>
   </div></AppShell>;
 }

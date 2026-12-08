@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell/AppShell";
 import { Icon } from "@/components/ui/Icon";
+import { apiUrl } from "@/lib/base-path";
 import type { WeeklyBriefResult, WeeklyStory } from "@/lib/weekly-intelligence";
 
 const checks = [
@@ -63,7 +64,7 @@ export default function DispatchPage() {
     let cancelled = false;
     async function restore() {
       let local = readLocalHandoff();
-      try { const response = await fetch("/api/editorial-handoff?stage=stage03", { cache: "no-store" }); if (response.ok) { const payload = await response.json() as { handoff?: DispatchHandoff | null }; if (payload.handoff && (payload.handoff.selectedStory?.title || payload.handoff.status === "confirmed-no-visual")) local = chooseLatestHandoff(local, payload.handoff); } } catch { /* local remains available */ }
+      try { const response = await fetch(apiUrl("/api/editorial-handoff?stage=stage03"), { cache: "no-store" }); if (response.ok) { const payload = await response.json() as { handoff?: DispatchHandoff | null }; if (payload.handoff && (payload.handoff.selectedStory?.title || payload.handoff.status === "confirmed-no-visual")) local = chooseLatestHandoff(local, payload.handoff); } } catch { /* local remains available */ }
       if (cancelled) return;
       if (local && (local.selectedStory?.title || local.status === "confirmed-no-visual")) { setHandoff(local); if (local.artworkUrl) { setArtworkUrl(local.artworkUrl); setArtworkState("ready"); } else setArtworkState("missing"); }
       else { setArtworkState("missing"); setMessage("Stage 03 has not confirmed a visual bundle yet. Return to Visual Curation to continue."); }
@@ -97,7 +98,7 @@ export default function DispatchPage() {
     if (!stories.length && handoff.selectedStory) stories.push({ id: handoff.selectedStory.id, title: handoff.selectedStory.title, source: handoff.selectedStory.source, url: handoff.selectedStory.url ?? null });
     setDispatched(true);
     setMessage(`Dispatch authorized and queued for the configured channels. ${stories.length} Gate 1 locked stor${stories.length === 1 ? "y" : "ies"} flagged as dispatched.`);
-    await fetch("/api/edition-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stories }) }).catch(() => undefined);
+    await fetch(apiUrl("/api/edition-status"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stories }) }).catch(() => undefined);
   }
 
   return <AppShell><div className="stage-page dispatch-stage">

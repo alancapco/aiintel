@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Reverse-proxy mounts (e.g. Azure /ainews) set NEXT_PUBLIC_BASE_PATH=/ainews.
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
   reactStrictMode: true,
   // Keep the long-running dev compiler isolated from production builds.
   // Running `next build` while `next dev` is active otherwise lets both

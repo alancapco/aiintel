@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell/AppShell";
 import { Icon } from "@/components/ui/Icon";
+import { apiUrl } from "@/lib/base-path";
 import { DEFAULT_JEV_CRITERIA, type JevCriterion } from "@/lib/jev-settings";
 import {
   DEFAULT_FIRECRAWL_SOURCES,
@@ -163,7 +164,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/jev-settings", { cache: "no-store" }).then(async (response) => {
+    void fetch(apiUrl("/api/jev-settings"), { cache: "no-store" }).then(async (response) => {
       if (!response.ok) throw new Error("Could not load settings");
       return response.json() as Promise<{ criteria?: JevCriterion[] }>;
     }).then((result) => {
@@ -181,7 +182,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/trendradar-settings", { cache: "no-store" }).then(async (response) => {
+    void fetch(apiUrl("/api/trendradar-settings"), { cache: "no-store" }).then(async (response) => {
       if (!response.ok) throw new Error("Could not load TrendRadar settings");
       return response.json() as Promise<TrendRadarSettings>;
     }).then((result) => {
@@ -291,7 +292,7 @@ export default function SettingsPage() {
     setTrendSaveState("saving");
     setTrendMessage("Saving ingestion engine and sources…");
     try {
-      const response = await fetch("/api/trendradar-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(trendSettings) });
+      const response = await fetch(apiUrl("/api/trendradar-settings"), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(trendSettings) });
       if (!response.ok) throw new Error("Save failed");
       const result = await response.json() as TrendRadarSettings;
       setTrendSettings(result);
@@ -307,7 +308,7 @@ export default function SettingsPage() {
     setSaveState("saving");
     setMessage("Saving Jev ranking configuration…");
     try {
-      const response = await fetch("/api/jev-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criteria }) });
+      const response = await fetch(apiUrl("/api/jev-settings"), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criteria }) });
       if (!response.ok) throw new Error("Save failed");
       const result = await response.json() as { criteria?: JevCriterion[] };
       if (result.criteria?.length) setCriteria(result.criteria);

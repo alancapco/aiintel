@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/app-shell/AppShell";
 import { Icon } from "@/components/ui/Icon";
+import { apiUrl } from "@/lib/base-path";
 import { stories, type Audience } from "@/lib/demo-data";
 import type { WeeklyBriefResult } from "@/lib/weekly-intelligence";
 
@@ -48,7 +49,7 @@ export default function EditionPage() {
     setBriefStatus("loading");
     setBriefError(null);
     try {
-      const response = await fetch("/api/weekly-intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ force, selectedIds }) });
+      const response = await fetch(apiUrl("/api/weekly-intelligence"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ force, selectedIds }) });
       if (!response.ok) throw new Error(`Brief service returned ${response.status}`);
       const result = await response.json() as WeeklyBriefResult;
       setAiBrief(result);
@@ -66,7 +67,7 @@ export default function EditionPage() {
       let handoff = readLocalStage01();
       let savedStage02 = readLocalStage02();
       try {
-        const [stage01Response, stage02Response] = await Promise.all([fetch("/api/editorial-handoff?stage=stage01", { cache: "no-store" }), fetch("/api/editorial-handoff?stage=stage02", { cache: "no-store" })]);
+        const [stage01Response, stage02Response] = await Promise.all([fetch(apiUrl("/api/editorial-handoff?stage=stage01"), { cache: "no-store" }), fetch(apiUrl("/api/editorial-handoff?stage=stage02"), { cache: "no-store" })]);
         if (stage01Response.ok) { const payload = await stage01Response.json() as { handoff?: Stage01Handoff | null }; if (payload.handoff && (!handoff?.savedAt || (payload.handoff.savedAt ?? "") >= (handoff.savedAt ?? ""))) handoff = payload.handoff; }
         if (stage02Response.ok) { const payload = await stage02Response.json() as { handoff?: Stage02Handoff | null }; if (payload.handoff && (!savedStage02?.savedAt || (payload.handoff.savedAt ?? "") >= (savedStage02.savedAt ?? ""))) savedStage02 = payload.handoff; }
       } catch { /* browser handoffs remain available */ }
@@ -110,7 +111,7 @@ export default function EditionPage() {
     if (!aiBrief || !active) return;
     const handoff = { version: 2, savedAt: new Date().toISOString(), stage01, brief: aiBrief, stories: reviewStories, selectedStoryId: active.id, approvedStoryIds: approved, selectedStory: active, rewriteRequested, tone, notes, narrative: aiBrief.brief.thesis, infographic: aiBrief.brief.infographic, status: "approved" };
     try { window.localStorage.setItem("capco-stage02-handoff", JSON.stringify(handoff)); window.localStorage.setItem("capco-confirmed-story", active.id); } catch { /* server copy remains available */ }
-    void fetch("/api/editorial-handoff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage: "stage02", handoff }) }).catch(() => undefined);
+    void fetch(apiUrl("/api/editorial-handoff"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage: "stage02", handoff }) }).catch(() => undefined);
   }
 
   function lockGate() { persistStage02Handoff(); setLocked(true); }
